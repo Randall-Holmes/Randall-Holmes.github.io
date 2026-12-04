@@ -23,8 +23,19 @@
  rights to be respected to the extent of preserving this attribution, please.
  
  \begin{description}
+ 
+ \item[12/3/2026:] The parser update is complete for the moment, though there are still changes I want.  I describe the extensions to the Polish input parser in the text.
+ 
+ \item[12/3/2026:]  It now also supports APL-grouped infix notation for propositional connectives.
+ 
+ \item[12/3/2026:]  This now supports APL-grouped infix notation for terms in the input notation for the parser.  It still doesnt look like the output notation, but it may be more friendly.  Next is input notation for relations.
+ 
+ \item[12/1/2026:]  No code changes yet.  Two points.  There is a philosophical point that in the age of AI proofs we might need provers with small cores, so they can be verified and huge proofs in them can be better trusted.  NF is a small system and in fact the original New Foundations article was (perhaps misguidedly) directed exactly at minimal conceptual basis and number of rules.  Second point is that the graph stratification approach can probably be simplified.  Include type in the occurrence information.  Have the function which uniformizes occurrence information of bound variables assign type information based on displacement in the local occurrences.
+ 
+ There is an obvious directive to write an input parser for the output language.  And I think it should parse the output language into the input language, not do any internal stuff in the prover as it exists.
 
- \item[6/7/2026:]  savethproof and loadproof commands now are recorded to logs
+ \item[6/7/2026:]  savetheproof and loadproof commands now are recorded to logs.  Also added pruneleft(n), pruneright(n)
+ to allow decluttering of sequents.
  
  \item[6/6/2026:]  The {\tt savetheproof} and {\tt loadproof} arguments have been installed, allowing one to leave a proof,
  prove a required lemma, then rejoin it at the same point.
@@ -101,37 +112,15 @@
  \section{Introduction}
 
  This is an alternative development of the core of the Marcel sequent prover
- for stratified set theory.  The immediate occasion for starting this project was consideration of 
- Ryan Nolan's use of the Bellman-Ford algorithm to test stratification:
- using Bellman-Ford is a bad idea, because the second time that you relax
- or even have the opportunity to extend an edge
- [something that Bellman-Ford won't even notice] you should abort and report
- stratification failure.  Here I describe a more sensible graph based
- algorithm for stratification testing, which can be thought of as a variant
- of Dijsktra's algorithm.  This is also informed by the fact that Forster
- and I are working right now, quite independently, on the properties
- of the graph determined by the atomic formulas in a formula:  we are particularly
- interested in connectedness of this graph, and the stratification
- testing in this version is very weak, even weaker than Marcel's weak stratification:
- all that is required is that occurrences of variables connected to the binding variable
- in a set abstract be typed sensibly relative to that variable.  Variables in
- terms and formulas of the language used here have occurrence data attached
- to them invisibly [and it is occurrences that have relative type, not variables per se],
- which has odd effects, not only enabling weak stratification,
- but also removing the effects of bound variable capture (though I really should
- modify the display function to warn the viewer about apparent bound variable capture:
- the system can tell when some variables in the scope of a bound variable are actually
- free with the same shape, but it does not warn the viewer when this happens;  the
- system does prevent the binding of the free ``fresh variables"
- introduced by the quantifier rules.
+ for stratified set theory.   We associate with each formula a directed graph whose nodes are variables occurring in the formula and whose edges are atomic subformulas with weight determined by the relative type differential between the variables appearing in the subformula.  Stratification of a formula is tested by adapting the Dijkstra algorithm for computing distances between nodes in graphs to determining for each pair of nodes  in the directed graph associated with the formula the length of any path between them and that the lengths of all such paths are the same.  This was inspired by a proposal of Ryan Nolan that the Bellman-Ford algorithm could be used for this purpose, which turns out not to be a good idea:  Bellman-Ford can determine stratification, but this involves a lot of repeated effort.
  
  It is important to note that the basic stratification condition, that the lengths of all paths between the same pair of variables are the same, was stated (in an incorrect form) by Quine in the original NF paper, and the correction
  allowing paths to contain converse membership (with negative length) as well as membership with positive length
- (and equality with zero length) was proposed (as a correction to Quine) by Thomas Forster years ago.  Nolan was an incidental inspiration to the present effort, but had not proposed anything not prefigured in earlier work:  and what we do is actually quite different.  It is a nod to Nolan that the data reported on stratification failure is a cycle of nonzero length in the graph associated with a formula.
+ (and equality with zero length) was proposed (as a correction to Quine) by Thomas Forster years ago.  Nolan was an incidental inspiration to the present effort, but had not proposed anything not prefigured in earlier work:  and what we do is actually quite different from what he did.  It is a nod to Nolan that the data reported on stratification failure is a cycle of nonzero length in the graph associated with a formula.
 
- This version has NF extensionality, but could easily be converted to SF or NFU.  I do think there are interesting advantages to working with a fully extensional theory.
+ This version has NF extensionality, but could easily be converted to SF or NFU.  I do think there are interesting technical advantages to working with a fully extensional theory.
  
- Other things to notice is that this version has Polish notation input (so far):  this is handy for quick prototyping.  The output notation is somewhat more familiar.
+ Other things to notice is that this version has Polish notation input (so far):  this is handy for quick prototyping.  The output notation is somewhat more familiar.  We intend to write a parser to convert the output notation to the current input notation, so that the user can work with the more conventional notation.
  
  The sequent prover is quite similar to previous versions, but if anything more streamlined.  Marcel enjoys a very limited set of commands, as the execution of most sequent rules is simply ``apply the appropriate rule to the left or right sequent''.   Using a list with reference pointers gives a much more sensible proof structure than the tree structure
  I used in previous versions.  The very efficient and liberal stratification algorithm is nice, though I think the method I used last time of requiring type indices on bound variables worked quite well as well.
@@ -145,9 +134,6 @@
  Things which could be added:
  
  \begin{itemize}
- 
- \item Decluttering of sequents (pruning propositions from left or right) should be supported.  The autopruning feature
- of previous versions of Marcel makes for more economical saved formal proofs.
  
  \item  It would be nice to have a parser for something more like the output notation.  An approach might be to parse with the Polish notation as the target, then check by applying the display function that we got the right thing.
  
@@ -182,7 +168,9 @@
  
  We are letting the logic of this prover be New Foundations.  In earlier versions of Marcel, we implemented NFU;  the original motivation was to implement Marcel Crabb\'e's sequent calculus SF for stratified set theory with no extensionality at all but with a set abstraction construction, for which he was able to prove cut elimination.  New Foundations is very convenient in certain ways.  We do want to bear in mind how the logic could be weakened to NFU, and how the development of a body of mathematics would change.
  
- The mathematical project we have in mind is to carry out Specker's proof of the ``Axiom'' of Infinity in NF.   This will involve developing arithmetic, which is always interesting.
+ The mathematical project we have in mind is to carry out Specker's proof of the ``Axiom'' of Infinity in NF.   This will involve developing arithmetic, which is always interesting.  We can modify this to verifying our pair-free version of this proof.
+ 
+ In the age of AI,  the reliability of theorem provers becomes important.  The ideal prover should have a very small core, so that it can be reasonably easily verified.   The facilities for extending the system with defined concepts and rules should be part of the core.  These features this system has.  The disadvantage that it has is that its very small core of concepts are not chosen to make reasoning about programs in general or theorem provers in particular more facile:  they are chosen for mathematics, and for mathematics in a particular style.   The system is of course not in the least constructive.
 
 \section{The code}
 
@@ -191,7 +179,15 @@ The initial utilities handle things to do with scripting.  Marcel generates a Py
 \begin{verbatim}
   '''
 
-logfilename="testlog,txt"
+# This block of code fixes Windows 
+# or Python stupidity about starting in the right directory.
+
+import os
+from pathlib import Path
+DIR = Path(__file__).parent
+os.chdir(str(DIR))
+
+logfilename = "testlog.txt"
 
 logfile=open(logfilename,'a')
 
@@ -407,6 +403,8 @@ Formulas are as follows
 \item  The binary propositional connectives are conjunction, disjunction, implication and biconditional.  Where $p$ and $q$ are formulas, $(p \wedge q)$, $(p \vee q)$, $(p \rightarrow q)$ and $(p \leftrightarrow q)$ are the respective mathematical notations, implemented as input by {\tt \&pq}, {\tt Vpq}, {\tt >pq}, {\tt Xpq} and as output by\newline
 {\tt (p \& q)}, {\tt (p V q)}, {\tt (p -> q)}, {\tt (p == q)}.
 
+We note that it would make sense to add the Sheffer stroke, for historical reasons, and because it is a one-point basis.
+
 \item  Negation is a separate construction because of arity.   Where $p$ is a formula, $\neg p$ is its negation, with 
 input and output notation {\tt $\sim$p}.
 
@@ -457,6 +455,12 @@ Note that all defined formulas are typographically identical to defined terms,  
 
 A new feature:  the form {\tt .tu} abbreviates {\tt :atu} while {\tt.t.uv} abbreviates {\tt :at:buv}, {\tt.t.u.vw} abbreviates
 {\tt :at:bu:cvw} and so forth.  This works for both terms and formulas.
+
+The very latest news is that the parser now supports infix notation, though still in an entirely prefix driven way.
+The term which can be written {\tt :at:buD} can also be written {\tt (t D u)}.  Moroever, parentheses can be omitted on the right.  Similarly, brackets (not parentheses) can be used to make binary propositional connectives serve as infixes, also supplying parentheses on the right.  \newline {\bf [exy \& eyz \& ezw]}  means the same thing as {\bf \&exy\&eyzezw}.
+Finally, an atomic relation sentence using either a relation or a defined formula with variables {\tt a} and {\tt b}
+can be written in infix notation using the prefix operator ` (backquote).  {\bf `x e y} is equivalent to {\bf exy}
+and {\bf `x C y} is equivalent to {\bf :ax:byC}.  This should make the system more usable.
 
 \begin{verbatim}
 '''
@@ -630,10 +634,13 @@ def showfreshvars():
 # and stratification functions are below.
 
 def isspace(s):
-    return (s==" " or s=="("
-                         or s == ")" or s == "["
-                         or s == "]" or s ==",")
+    return (s==" " or s =="," or s== "}")
 # these allow organization of the Polish notation input
+
+def despace(L):
+    if len(L)==0:  return L
+    if isspace(L[0]):  return despace(L[1:])
+    return L
 
 def applyprime(p,L):
     if len(L)==0: return "!!!"
@@ -650,6 +657,22 @@ def gett(s):
     global variables
     if len(s)==0: return "!!!"
     if isspace(s[0]): return gett(s[1:])
+    if s[0]=="(":
+          v=gett(s[1:])
+          L1=restt(s[1:])
+          if len(L1)==0:  return "!!!"
+          if L1[0] == ")":  return v
+          o=gett(L1)
+          if not(o[0]=="defined" or o[0]=="let"):  return "!!!"
+          L2=restt(L1)
+          if len(L2)==0:  return "!!!"
+          return["let",gett("a"),v,["let",gett("b"),
+             gett("("+L2),o]]
+             
+    if s[0]=="`": 
+        v=gett(s[1:])
+        
+                       
     if isprime(s[0]):
         v=applyprime(s[0],gett(s[1:]))
         if v == "!!!":  return "!!!"
@@ -705,6 +728,17 @@ def restt(s):
     if len(s)==0:  return ""
     if isspace(s[0]):  return restt(s[1:])
     #if s[0]=="#":  return restt(s[1:])
+    if s[0]=="(":
+          L1=restt(s[1:])
+          if len(L1)==0:  return ""
+          if L1[0] == ")":  return L1[1:]
+          o=gett(L1)
+          if not(o[0]=="defined" or o[0]=="let"):  return ""
+          L2=restt(L1)
+          if len(L2)==0:  return ""
+          return restt("("+L2)
+    
+    
     if isprime(s[0]):  return restt(s[1:])
     if "a"<=s[0] and s[0]<="z": return s[1:]
     if (("A"<=s[0] and s[0]<="Z")
@@ -740,6 +774,25 @@ def getf(s):
     # getting a term here is a trick;
     # let terms have same form in both classes, and in this way
     # we forbid defined formulas without assignments to arguments.
+    
+    if s[0]=="[":
+          v=getf(s[1:])
+          L1=despace(restf(s[1:]))
+          if len(L1)==0:  return "???"
+          if L1[0] == "]":  return v
+          if len(L1)==1: return "???"
+          if not(isconnective(L1[0])):  return "???"
+          return([L1[0],v,getf("["+L1[1:])])
+    if s[0]=="`":
+        v=gett(s[1:])
+        L1=despace(restt(s[1:]))
+        if len(L1)==0:  return "???"
+        if isrelation(despace(L1)[0]):
+            if len(L1)==1:  return "???"
+            return([L1[0],v,gett(L1[1:])])
+        o=gett(L1)
+        if not(o[0]=="defined" or o[0]=="let"): return "???"
+        return ["let",gett("a"),v,["let",gett("b"),gett(restt(L1)),o]]
     return "???"
 
 def restf(s):
@@ -753,6 +806,23 @@ def restf(s):
         if not(var[0]=="var"): return ""
         return restf(restt(s[1:]))
     if s[0]==":": return restt(s)
+    if s[0]=="[":
+          L1=despace(restf(s[1:]))
+          if len(L1)==0:  return ""
+          if L1[0] == "]":  return L1[1:]
+          if len(L1)==1: return ""
+          if not(isconnective(L1[0])):  return ""
+          return(restf("["+L1[1:]))
+    if s[0]=="`":
+        L1=despace(restt(s[1:]))
+        if len(L1)==0:  return ""
+        if isrelation(L1[0]):
+            if len(L1)==1:  return ""
+            return(restt(L1[1:]))
+        o=gett(L1)
+        if not(o[0]=="defined" or o[0]=="let"): return ""
+        return restt(restt(L1))
+
     return ""
 
 def testt(s):return displayt(gett(s))
@@ -2971,6 +3041,8 @@ An advantage of this approach are that it enables one to delay the
 choice of a witness: the later progress of the proof may make it more
 evident what witness will work.
 
+An input loop for entering commands is added at the end.
+
 
 
 \begin{verbatim}
@@ -3396,6 +3468,13 @@ def varelim():
     
 
 setlog("autolog")
+
+keepgoing = True
+
+while(keepgoing==True):
+       print('Your command:  ')
+       exec(input())
+
 r'''
 \end{verbatim} 
 
